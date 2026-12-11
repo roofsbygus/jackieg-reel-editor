@@ -5,7 +5,7 @@ Usage: python3 cut.py <reel-folder>      (reads <reel-folder>/edl.json and ~/ree
 import json, os, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import reel_env  # noqa: F401  Homebrew tools on PATH (Code tab), HyperFrames telemetry off
+import reel_env as pe  # Homebrew tools on PATH (Code tab), HyperFrames telemetry off
 
 reel = Path(sys.argv[1]).expanduser()
 home = Path(os.environ.get("REELS_HOME", "~/reels")).expanduser()
@@ -21,14 +21,24 @@ w, h = brand.get("resolution", [1080, 1920])
 if os.environ.get("REEL_PREVIEW"): w, h = 1080, 1920          # previews cut at 1080p: a quarter of the work
 grade = brand.get("grade")
 FADE = 0.012  # tiny audio fades at every join so cuts never click
+FPS = pe.video_fps(src)                       # match the footage (24 stays 24): no repeated frames on the way out
+STEADY = pe.fps_filter(src, FPS, brand)      # fills frames the phone dropped, per piece, so it never blends across a cut
+json.dump({"fps": FPS, "filled_dropped_frames": STEADY.startswith("minterpolate")}, open(reel / "fps.json", "w"))
+if STEADY.startswith("minterpolate"): print(f"filling frames the camera dropped ({pe.dropped_frames(src)}): slower cut, smoother picture")
+elif STEADY.startswith("setpts"): print("uneven frame timing in the footage: re-timing it so no frame is skipped")
+prof = pe.motion(src)
+for k in range(1, len(spans)):                # a join inside a pan or walk makes the picture jump: say so
+    a_end, b_start = spans[k - 1][1], spans[k][0]
+    if pe.is_moving(prof, a_end) or pe.is_moving(prof, b_start):
+        print(f"warning: cut {k} ({a_end:.2f}s -> {b_start:.2f}s in the source) lands while the camera moves: it will look like a jump. Move it to a still moment if you can.")
 
 vp, ap = [], []
 for k, (a, b) in enumerate(spans):
-    vp.append(f"[0:v]trim=start={a}:end={b},setpts=PTS-STARTPTS[v{k}]")
+    vp.append(f"[0:v]trim=start={a}:end={b},setpts=PTS-STARTPTS,{STEADY}[v{k}]")
     ap.append(f"[1:a]atrim=start={a}:end={b},asetpts=PTS-STARTPTS,"
               f"afade=t=in:d={FADE},afade=t=out:st={max(b - a - FADE, 0):.3f}:d={FADE}[a{k}]")
 n = len(spans)
-post = [f"setpts=PTS/{speed}", f"scale={w}:{h}:force_original_aspect_ratio=increase", f"crop={w}:{h}", "fps=30"]
+post = [f"setpts=PTS/{speed}", f"scale={w}:{h}:force_original_aspect_ratio=increase", f"crop={w}:{h}", f"fps={FPS}"]
 if grade:
     if edl.get("grade_from") is not None:   # grade switches on at this reel second (a "before/after" moment)
         # shortcut: splits filters on commas, so a filter option containing a comma breaks; quote-aware split if one ever does
@@ -40,7 +50,7 @@ acat = "".join(f"[a{k}]" for k in range(n)) + f"concat=n={n}:v=0:a=1,atempo={spe
 script = reel / "cut_filter.txt"
 script.write_text(";".join(vp + ap) + ";" + vcat + ";" + acat)
 kept = sum(b - a for a, b in spans)
-print(f"{n} spans, {kept:.1f}s kept -> {kept / speed:.1f}s at {speed}x, {w}x{h}")
+print(f"{n} spans, {kept:.1f}s kept -> {kept / speed:.1f}s at {speed}x, {w}x{h}, {FPS} fps")
 if kept / speed > brand.get("max_seconds", 60):
     print(f"warning: longer than {brand.get('max_seconds', 60)}s - suggest more cuts")
 

@@ -30,11 +30,17 @@ flush()
 for a, b in zip(captions, captions[1:]):                         # hold each caption until the next one starts
     a["end"] = round(max(a["end"], min(b["start"], a["end"] + 0.6)), 2)
 
-# punch-ins: on every sentence start, plus at least every ~2.2 s
+# punch-ins (brand.json "zoom", pacing.ZOOM): "subtle" = sentence starts at least ~4.5 s apart; "punchy" = every
+# sentence start plus at least every ~2.2 s; "off" = none
+from pacing import zoom
+Z = zoom(brand)
 punch, last = [], -9.0
-for i, w in enumerate(words):
+for i, w in enumerate(words if Z else []):
     new_sentence = i == 0 or re.search(r"[.!?]$", words[i - 1]["text"])
-    if new_sentence and w["start"] - last > 1.2 or w["start"] - last > 2.2:
+    gap = w["start"] - last
+    if Z["gap"] < 3: hit = new_sentence and gap > 1.2 or gap > Z["gap"]          # punchy: the original rhythm
+    else: hit = new_sentence and gap > Z["gap"] or gap > 2 * Z["gap"]            # subtle: calm, sentence starts
+    if hit:
         punch.append(round(w["start"], 2)); last = w["start"]
 
 json.dump({"captions": captions, "punch": punch, "cards": []}, open(reel / "edit.json", "w"), indent=1)

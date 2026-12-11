@@ -50,10 +50,19 @@ const redAt = `(() => document.querySelector('#cover').getContext('2d').getImage
 const close = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b}`);
 
 try {
+  // Chrome can take longer than 10 s to start on a busy CI runner, and it may create
+  // DevToolsActivePort before the port number is written, so wait for a real number.
   let port_ = null;
-  for (let i = 0; i < 100 && !port_; i++, await sleep(100)) { try { port_ = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]; } catch {} }
-  const targets = await (await fetch(`http://127.0.0.1:${port_}/json/list`)).json();
-  ws = new WebSocket(targets.find(t => t.type === "page").webSocketDebuggerUrl);
+  for (const end = Date.now() + 45000; Date.now() < end && !port_; await sleep(100)) {
+    try { const first = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0].trim(); if (/^\d+$/.test(first)) port_ = first; } catch {}
+  }
+  if (!port_) throw new Error("headless Chrome didn't report its debugging port within 45 s");
+  let page = null;
+  for (const end = Date.now() + 15000; Date.now() < end && !page; await sleep(100)) {
+    try { page = (await (await fetch(`http://127.0.0.1:${port_}/json/list`)).json()).find(t => t.type === "page" && t.webSocketDebuggerUrl); } catch {}
+  }
+  if (!page) throw new Error("headless Chrome didn't open a page on port " + port_);
+  ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise(r => ws.addEventListener("open", r));
   ws.addEventListener("message", e => { const m = JSON.parse(e.data); const p = pending.get(m.id); if (p) { pending.delete(m.id); m.error ? p.fail(new Error(m.error.message)) : p.ok(m.result); } });
   await cdp("Page.enable"); await cdp("Browser.setDownloadBehavior", { behavior: "deny" });

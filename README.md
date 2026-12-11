@@ -17,11 +17,12 @@ Grabas un video hablando a la cámara con tu celular. Claude lo edita en tu Mac.
 - ✷ **Varias marcas.** Tu negocio, un cliente, tu marca personal: cada una con sus colores, letras, logos y reels.
 - ✷ **Música con licencia** elegida para cada reel (tú la apruebas), **portada** y **texto para publicar** (caption, hashtags y título de Shorts).
 - ✷ **Ruido de obra y viento limpio**, y el ritmo que elijas: natural, rápido o muy rápido.
+- ✷ **Video más suave.** Respeta los cuadros por segundo de tu celular, rellena los cuadros que se saltó y no corta a mitad de un movimiento.
 - ✷ **Tú decides.** Una página de revisión privada donde tocas palabras para cortarlas, revisas gráficos y subtítulos, y apruebas antes del video final.
 - ✷ **Todo en tu Mac.** Tus videos originales nunca se cambian. Nada de pagos extra ni suscripciones nuevas: solo tu plan de Claude.
 
 ### ✷ Lo que necesitas
-- Una Mac con chip Apple (M1 o más nuevo) y macOS 13 o más nuevo
+- Una Mac con chip Apple (M1 o más nuevo) y macOS 13 o más nuevo. **No funciona en Windows** ni en Macs con chip Intel.
 - Unos 15 GB libres
 - La app de Claude para escritorio con un plan de pago (cada quien su cuenta)
 - Una hora sin prisa la primera vez
@@ -75,11 +76,12 @@ Record yourself talking to the camera on your phone. Claude edits it on your Mac
 - ✷ **Several brands.** Your business, a client, your personal brand: each with its own colours, fonts, logos and reels.
 - ✷ **Licensed music** picked for each reel (you approve it), a **cover** and **post copy** (caption, hashtags and a Shorts title).
 - ✷ **Job-site and wind noise cleaned up**, at the pacing you choose: natural, tight or fast.
+- ✷ **Smoother video.** Keeps your phone's frame rate, fills in frames it dropped, and never cuts in the middle of a movement.
 - ✷ **You decide.** A private review page where you tap words to cut them, check graphics and captions, and approve before the final video.
 - ✷ **Everything on your Mac.** Your original videos are never changed. No extra payments or new subscriptions: just your Claude plan.
 
 ### ✷ What you need
-- A Mac with an Apple chip (M1 or newer) and macOS 13 or newer
+- A Mac with an Apple chip (M1 or newer) and macOS 13 or newer. **It doesn't work on Windows** or on Macs with an Intel chip.
 - About 15 GB free
 - The Claude desktop app on a paid plan (your own account)
 - An unhurried hour the first time

@@ -8,6 +8,7 @@ How: Whisper normally hides fillers inside neighbouring words, so it is re-run w
 reel's language ("um, uh" / "eh, este, mmm"), which makes it write them down. It runs in that language (whisper-cli
 assumes English unless told, which turns Spanish into English) with the multilingual model. Pauses come from silencedetect
 on the cleaned voice. Every cut edge keeps the preset's air (50-150 ms) so words never clip.
+No cut lands while the camera pans or walks (pe.is_moving): those pauses stay, so the picture never jumps.
 Spanish "este" is cut only when a pause follows it ("este..."), never in "este mes". "pues", "bueno", "o sea" are never cut here."""
 import json, re, shutil, subprocess, sys, unicodedata
 from pathlib import Path
@@ -77,6 +78,17 @@ ends = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", out)]
 pauses = [(a + PAD, b - PAD) for a, b in zip(starts, ends) if b - a > MIN_PAUSE]
 cuts += pauses
 cuts.sort()
+
+# 2b. never cut while the camera moves: a trimmed pause in the middle of a pan or a walk makes the picture jump,
+#     which reads as a glitch. Those pauses and fillers stay (a beat of quiet beats a jump).
+src_video = reel / edl.get("source", "raw.mov")
+if src_video.exists():
+    prof = pe.motion(src_video)
+    moving = [(a, b) for a, b in cuts if pe.is_moving(prof, a) or pe.is_moving(prof, b)]
+    if moving:
+        cuts = [c for c in cuts if c not in moving]
+        pauses = [c for c in pauses if c not in moving]
+        print(f"kept {len(moving)} pause/filler cut(s) where the camera moves, so the picture doesn't jump:", [round(a, 1) for a, _ in moving])
 
 # 3. subtract the cuts from each approved span (span order is preserved, so a moved CTA stays moved)
 def subtract(span, cuts):

@@ -7,9 +7,12 @@ edit.json (written by auto_edit.py, then Claude marks accents and adds cards):
   captions: [{start, end, words: [{text, t, accent}], plain?, tr?}]   plain = basic white sans (a "before" look), not brand
             tr = Claude's translation ("*star*" marks the accent word), used when caption_mode is set:
   caption_mode: "translated" (captions show tr instead) | "bilingual" (spoken line + smaller tr line, same pill)
-  punch:    [seconds | [seconds, scale]]    quick zoom-ins on the camera (alternate in/out; [t, 1.25] forces a level)
+  punch:    [seconds | [seconds, scale]]    zoom-ins on the camera (alternate in/out; [t, 1.25] forces a level); size and speed
+            from brand.json "zoom" (pacing.ZOOM: subtle default, punchy, off)
   cards:    [{type, start, end, ...}]       types:
-     title  {text: "line one / line two"}            big headline in the space above the head (hook)
+     title  {text: "line one / line two"}            big headline in the space above the head (hook); "*word*" = accent colour
+            (accent_color, default pop); box: {"bg": "#474330"} overrides brand title_box for this card (key words
+            in a different pill from the captions); color = text colour
      block  {top: "don't", bottom: "worry"}          full brand-colour screen with the clip framed in it (reveal)
      card   {title: "my stack", rows: ["a","b"]}     white UI card, rows appear one by one (lists, steps, tools)
      tag    {text: "open source", y: 300}            small pill label that pops on (name drops)
@@ -33,7 +36,7 @@ edit.json (written by auto_edit.py, then Claude marks accents and adds cards):
 import html, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import reel_env  # noqa: F401  Homebrew tools on PATH (Code tab), HyperFrames telemetry off
+import reel_env as pe  # Homebrew tools on PATH (Code tab), HyperFrames telemetry off
 
 reel = Path(sys.argv[1]).expanduser()
 CAPCUT = "--capcut" in sys.argv
@@ -48,7 +51,8 @@ CAP, CAP_ACC = C.get("caption", "#FFFFFF"), C.get("caption_accent", POP)
 CAPS = brand.get("captions", {})
 CASE = CAPS.get("case", "lower")
 CAP_PX, CAP_Y = CAPS.get("size", 96), CAPS.get("y", 1250)
-W, H, FPS = 1080, 1920, 30                     # authored at 1080x1920; 4K brands render with --resolution portrait-4k
+W, H = 1080, 1920                              # authored at 1080x1920; 4K brands render with --resolution portrait-4k
+FPS = pe.reel_fps(reel)                         # same frame rate as master.mp4 (cut.py's fps.json), so no frame repeats
 SAFE = 900                                     # guardrail: no text line may be wider than this (90 px margin each side)
 EM = 0.66                                      # conservative average glyph width (bold display fonts run ~0.6-0.66 em)
 def fit(text, want, extra=0):
@@ -70,6 +74,7 @@ if proj.exists(): shutil.rmtree(proj)
 shutil.copy(ENGINE / "gsap.min.js", proj / "vendor/gsap.min.js")
 CUSTOM_EASE = (ENGINE / "CustomEase.min.js").exists()   # vendored by setup_engine.sh so motions that need it work offline
 if CUSTOM_EASE: shutil.copy(ENGINE / "CustomEase.min.js", proj / "vendor/CustomEase.min.js")
+CUSTOM_EASE_TAG = '<script src="vendor/CustomEase.min.js"></script>' if CUSTOM_EASE else ""   # outside the f-string: Python < 3.12 rejects backslashes there
 try: os.link(reel / "master.mp4", proj / "master.mp4")
 except OSError: shutil.copy(reel / "master.mp4", proj / "master.mp4")
 for f in (ENGINE / "sfx").glob("*.wav"): shutil.copy(f, proj / "sfx" / f.name)
@@ -165,9 +170,11 @@ def show(sel, a, b, fade=0.18):
     js.append(f'tl.set("{sel}",{{autoAlpha:1}},{q(a)});tl.to("{sel}",{{autoAlpha:0,duration:{fade}}},{q(b - fade)});')
 
 # ---- camera punch-ins ---------------------------------------------------------------------------------------------
+from pacing import zoom as _zoom
+ZM = _zoom(brand) or {"scale": 1.04, "duration": 0.6, "ease": "power2.inOut"}   # "off" only stops auto punch-ins; forced ones still play
 for k, t in enumerate(edit.get("punch", [])):   # [t, scale] forces a zoom level (e.g. a spoken "zoom in")
-    t, z = t if isinstance(t, list) else (t, 1.0 if k % 2 else 1.07)
-    js.append(f'tl.to("#cam",{{scale:{z},duration:0.22,ease:"power3.out",overwrite:"auto"}},{q(t)});')
+    t, z = t if isinstance(t, list) else (t, 1.0 if k % 2 else ZM["scale"])
+    js.append(f'tl.to("#cam",{{scale:{z},duration:{ZM["duration"]},ease:"{ZM["ease"]}",overwrite:"auto"}},{q(t)});')
 
 # ---- cards --------------------------------------------------------------------------------------------------------
 # Phrases from the cut's transcript: a phrase ends at punctuation or a gap over 0.35 s. A card with no "end" clears
@@ -189,6 +196,7 @@ for i, c in enumerate(edit.get("cards", [])):
         lines = [case(x.strip()) for x in c["text"].split("/")]
         if c.get("quiet", True): quiet.append((a, b))                    # the hook says it: captions step aside ("quiet": false keeps them)
         TBOX = brand.get("title_box")                                  # {"bg", "radius", "pad": [y, x]}: each line on its own rounded pill (no outline)
+        if c.get("box"): TBOX = {**(TBOX or {}), **c["box"]}            # per card, e.g. {"bg": "#474330"} so key words don't look like captions
         tpx = (TBOX.get("pad") or [10, 40])[1] if TBOX else 230 // 16
         sizes = [c.get("size") or fit(x, 230, tpx) for x in lines]     # each line fitted on its own, outline/pill included; "size" overrides (tight-tracked fonts fit bigger)
         if CASE == "upper" and not c.get("size"): sizes = [max(24, int(px / 1.15)) for px in sizes]   # capitals run wider than the fit estimate
@@ -196,10 +204,11 @@ for i, c in enumerate(edit.get("cards", [])):
         olw = brand.get("title_outline_px")                            # fixed outline width (e.g. 2 for a faint hairline); default scales with size
         st = lambda px: f";-webkit-text-stroke:{olw or max(6, px // 16)}px {ol};paint-order:stroke fill" if ol else ""
         def tline(x, px):
-            if not TBOX: return esc(x)
+            x = re.sub(r"\*(.+?)\*", lambda m: f'<span style="color:{c.get("accent_color", POP)}">{m.group(1)}</span>', esc(x))   # *word* = accent colour
+            if not TBOX: return x
             py, ppx = TBOX.get("pad") or [10, 40]
             return (f'<span style="display:inline-block;background:{TBOX.get("bg", LIGHT)};border-radius:{TBOX.get("radius", 999)}px;'
-                    f'padding:{py}px {ppx}px {py + 6}px;box-shadow:0 12px 34px rgba(0,0,0,.28);text-shadow:none;line-height:1">{esc(x)}</span>')
+                    f'padding:{py}px {ppx}px {py + 6}px;box-shadow:0 12px 34px rgba(0,0,0,.28);text-shadow:none;line-height:1">{x}</span>')
         back.append(f'<div id="{cid}" class="title" style="{font("head", sizes[0])};top:{c.get("y", brand.get("title_y", 360))}px;color:{c.get("color", MAIN)};letter-spacing:{brand.get("title_tracking", -0.045)}em' + (';line-height:1.18' if TBOX else '') + '">'
                     + "".join(f'<div class="tl" style="font-size:{px}px;text-align:{("left", "right")[j % 2] if len(lines) > 1 else "center"}{st(px)}">{tline(x, px)}</div>' for j, (x, px) in enumerate(zip(lines, sizes))) + "</div>")
         show(f"#{cid}", a, b)
@@ -442,7 +451,7 @@ html, body {{ margin: 0; background: #000; overflow: hidden; }}
   <div id="mid">{"".join(mid)}</div>
   <div id="front">{"".join(front)}</div>
   {"".join(audio)}
-  <script src="vendor/gsap.min.js"></script>{"<script src=\"vendor/CustomEase.min.js\"></script>" if CUSTOM_EASE else ""}
+  <script src="vendor/gsap.min.js"></script>{CUSTOM_EASE_TAG}
   <script>(function () {{ window.__timelines = window.__timelines || {{}};
     const tl = window.gsap.timeline({{ paused: true }});
     {chr(10).join(js)}

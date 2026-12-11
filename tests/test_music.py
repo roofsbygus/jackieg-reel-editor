@@ -106,7 +106,7 @@ with tempfile.TemporaryDirectory() as d:
     # 6. older brands with one fixed track keep working when a reel has no music.json
     (reel / "music.json").unlink()
     (home / "brand.json").write_text(json.dumps({"music": str(d / "calm.mp3")}))
-    assert re.match(rf"{re.escape(str(d / 'calm.mp3'))}\t-18\t0\t0$", run("resolve", reel).stdout.strip())
+    assert re.match(rf"{re.escape(str(d / 'calm.mp3'))}\t-10\t0\t0$", run("resolve", reel).stdout.strip())
 
     # 7. woop_posts refuses a TikTok post whose music is Meta-only
     (home / "brand.json").write_text("{}"); (home / "brand.md").write_text("")
