@@ -4,15 +4,16 @@ audio, review, cut) works on one video, exactly as with a single clip. The origi
 
 Usage: python3 join_clips.py <reel-folder> <clip> <clip> [...] [--keep-order]
   Default order: oldest first (the phone's recording time), then file name. --keep-order uses the order given.
-Writes raw.mov (H.264 at the brand resolution, 30 fps, lossless PCM audio, so the voice clean-up starts from the
+Writes raw.mov (H.264 at the brand resolution, at the clips' own frame rate (24 stays 24, else 30), lossless PCM audio, so the voice clean-up starts from the
 original sound) and clips.json [{n, file, start, end, landscape, no_audio}], which the review page uses to show
 where each clip starts. Refuses to overwrite an existing raw.*.
 Each clip fills the vertical frame (centered crop). A sideways (landscape) clip loses its sides: it's flagged so you
-can tell the person before they approve."""
+can tell the person before they approve.
+A clip the phone dropped frames in gets them filled by motion interpolation (slower; brand.json "smooth": false turns it off)."""
 import json, os, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import reel_env  # noqa: F401  Homebrew tools on PATH (Code tab)
+import reel_env as pe  # Homebrew tools on PATH (Code tab)
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 if len(args) < 3: sys.exit(__doc__)
@@ -44,10 +45,15 @@ info = [(c, probe(c)) for c in clips]
 if "--keep-order" not in sys.argv:
     info.sort(key=lambda ci: (ci[1]["when"] or "9999", ci[0].name.lower()))
 
+fpss = [pe.video_fps(c) for c, _ in info]
+FPS = max(set(fpss), key=fpss.count) if len(set(fpss)) == 1 else 30   # mixed rates: 30, the social-media default
 inputs, fc, cat, out, t = [], [], "", [], 0.0
 for k, (c, p) in enumerate(info):
     inputs += ["-i", str(c)]
-    fc.append(f"[{k}:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps=30,setsar=1,format=yuv420p[v{k}]")
+    steady = pe.fps_filter(c, FPS, brand)   # scaled first, so filling dropped frames runs at the reel's size, not 4K
+    if steady.startswith("minterpolate"): print(f"  {c.name}: the phone dropped {pe.dropped_frames(c)} frames, filling them (slower)")
+    elif steady.startswith("setpts"): print(f"  {c.name}: uneven frame timing, re-timing it so no frame is skipped")
+    fc.append(f"[{k}:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},{steady},setsar=1,format=yuv420p[v{k}]")
     if p["audio"]:
         fc.append(f"[{k}:a]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:{p['dur']:.3f}[a{k}]")
     else:   # a clip with no sound gets silence, so the joins stay in sync

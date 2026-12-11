@@ -37,7 +37,7 @@ SOURCES = {   # what each source's license clears (references/music.md has the w
     "own":     {"name": "Their own music", "platforms": ALL, "credit": False},
 }
 REFUSED = "in-app/trending songs, Spotify/YouTube rips and NonCommercial (NC) tracks aren't cleared for a business account"
-GAIN_DB, FADE_OUT = -18, 1.5   # same bed level render.sh always used; fade out over the last 1.5 s
+GAIN_DB, FADE_OUT = -10, 1.5   # with mix_music.sh's gentle ducking: bed ~16 dB under the voice; fade out over the last 1.5 s
 LIB_DIR = Path(os.environ.get("REELS_ROOT", "~/reels")).expanduser() / "music"   # shared by every brand (brands.py ROOT)
 LIB = LIB_DIR / "library.json"
 

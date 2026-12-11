@@ -25,6 +25,19 @@ PRESETS = {
 }
 
 
+# Camera zoom-ins (brand.json "zoom"). Fast frequent snaps on handheld footage read as jitter on a phone, so the
+# default is a slow, small push at sentence starts only; "punchy" is the old fast style, "off" keeps the camera still.
+ZOOM = {
+    "off":    None,
+    "subtle": {"scale": 1.04, "duration": 0.6, "ease": "power2.inOut", "gap": 4.5},
+    "punchy": {"scale": 1.07, "duration": 0.22, "ease": "power3.out", "gap": 2.2},
+}
+
+
+def zoom(brand):
+    return ZOOM.get(brand.get("zoom", "subtle"), ZOOM["subtle"])
+
+
 def pacing(brand, lang="en"):
     name = brand.get("pacing", "natural")
     p = dict(PRESETS.get(name, PRESETS["natural"]))

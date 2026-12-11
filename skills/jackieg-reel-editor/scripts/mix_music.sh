@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Final sound mix: the rendered reel (final_voice.mp4, never changed) + the reel's music bed (music.py resolve),
 # then the whole mix at -14 LUFS -> final.mp4. Video is copied, not re-encoded, so a music swap remixes in seconds.
-# The bed sits ~18 dB under the voice, ducks further while they talk, fades in, and (per-reel music) fades out.
+# The bed sits ~16 dB under the voice (gain_db -10), dips ~3 dB more while they talk, fades in, and (per-reel music) fades out.
+# Ducking stays gentle: a talking-head reel is speech nearly wall to wall, so hard ducking (ratio 6 from -34 dBFS) left the bed ~40 dB under, inaudible.
 # Usage: mix_music.sh <reel-folder>
 set -euo pipefail
 REEL="$(cd "$1" && pwd)"
@@ -25,7 +26,7 @@ else
     OUTF=",afade=t=out:st=$ST:d=$FADE"
   fi
   ffmpeg -v error -y -i "$SRC" -stream_loop -1 -ss "$START" -i "$MUSIC" -filter_complex \
-    "[1:a]volume=${GAIN}dB,afade=t=in:d=0.5${OUTF}[m];[0:a]asplit[v][key];[m][key]sidechaincompress=threshold=0.02:ratio=6:attack=15:release=350[md];[v][md]amix=inputs=2:duration=first:normalize=0,$LN[a]" \
+    "[1:a]volume=${GAIN}dB,afade=t=in:d=0.5${OUTF}[m];[0:a]asplit[v][key];[m][key]sidechaincompress=threshold=0.1:ratio=2:attack=15:release=350[md];[v][md]amix=inputs=2:duration=first:normalize=0,$LN[a]" \
     -map 0:v -map "[a]" -c:v copy -ar 48000 -c:a aac -b:a 256k "$OUT"
   echo "mixed: $(basename "$MUSIC")"
 fi

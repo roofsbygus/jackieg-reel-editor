@@ -1,6 +1,6 @@
 # Music bed (licensed, picked to fit the reel, they approve)
 
-A quiet music track under the voice, chosen by you to match what the reel says and how it feels. It is mixed into the video file itself (so it goes out through WoopSocial or any upload), about 18 dB under the voice, ducking further while they talk, fading in and out. Sound effects are separate and already automatic (brand.json `"sfx"`).
+A quiet music track under the voice, chosen by you to match what the reel says and how it feels. It is mixed into the video file itself (so it goes out through WoopSocial or any upload), about 16 dB under the voice, dipping a little more while they talk, fading in and out. Sound effects are separate and already automatic (brand.json `"sfx"`).
 
 Instagram's own music (the song picker in the app, trending sounds) can't be used here: it's licensed for personal, non-commercial use, it can't be added through WoopSocial or any posting API, and a business account is commercial. A track from Spotify, YouTube or a "copyright free" compilation isn't licensed either. Only the sources below.
 
@@ -37,7 +37,7 @@ Mood words (use the same ones every time): calm, warm, upbeat, energetic, inspir
 3. `python3 scripts/music.py pick <reel> --mood serious,calm` (add `--platforms INSTAGRAM,TIKTOK` if this reel goes somewhere the brand's usual accounts don't). It writes `music.json` with the choice and up to 3 alternatives. Exit 2 = nothing fits: say so and offer to find tracks (library steps above). Never grab an unlicensed track to fill the gap.
 4. `render.sh` mixes it in. Tell them the track's name and source and ask them to **listen**. Don't approve for them.
    - Another one: `python3 scripts/music.py swap <reel> 1` (or a title), then `bash scripts/mix_music.sh <reel>`. Seconds, no re-render.
-   - Louder or quieter: change `gain_db` in `music.json` (default -18; between -24 and -14), then `mix_music.sh` again.
+   - Louder or quieter: change `gain_db` in `music.json` (default -10; between -16 and -6), then `mix_music.sh` again.
    - No music after all: `python3 scripts/music.py none <reel>`, then `mix_music.sh`.
 5. On their yes: `python3 scripts/music.py approve <reel>`. CC BY: put the credit line at the end of the caption in `post.md`.
 6. `python3 scripts/music.py check <reel>` must pass before delivering. `woop_posts.py` runs the same check for the networks it posts to and refuses a track that isn't cleared there (a Meta Sound Collection track on TikTok, say).
